@@ -59,6 +59,60 @@ if pilot.HasCDP() {
 }
 ```
 
+## Check an existing browser's CDP endpoint
+
+Use the `cdp` package when you already have the complete browser WebSocket URL.
+`w3pilot.Connect` uses the Clicker WebSocket for WebDriver BiDi. For example, use
+a browser-level CDP link from a running [virtual browser](https://cloudbrowser.tv/virtual-browser)
+to check the connection before profiling. Supply the complete URL, including any
+provider path and query, through the private `W3PILOT_CDP_URL` environment variable.
+
+```go
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"log"
+	"os"
+	"time"
+
+	"github.com/plexusone/w3pilot/cdp"
+)
+
+func main() {
+	endpoint := os.Getenv("W3PILOT_CDP_URL")
+	if endpoint == "" {
+		log.Fatal("Set W3PILOT_CDP_URL to the browser WebSocket URL")
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	client := cdp.NewClient()
+	if err := client.Connect(ctx, endpoint); err != nil {
+		log.Fatal("Could not open the browser CDP connection")
+	}
+	defer client.Close()
+
+	reply, err := client.Send(ctx, "Browser.getVersion", nil)
+	if err != nil {
+		log.Fatal("Could not read the browser version")
+	}
+	var version struct {
+		Product string `json:"product"`
+	}
+	if err := json.Unmarshal(reply, &version); err != nil || version.Product == "" {
+		log.Fatal("The browser returned no product version")
+	}
+	fmt.Println(version.Product)
+}
+```
+
+The check reads version information and closes the client connection. The
+browser keeps running and can accept a new connection.
+
 ## Heap Snapshots
 
 Capture V8 heap snapshots for memory profiling. These can be loaded in Chrome DevTools Memory tab.
